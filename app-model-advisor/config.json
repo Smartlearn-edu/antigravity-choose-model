@@ -39,14 +39,10 @@
       "alternative": "Claude Opus 5.5"
     }
   ],
-  "orchestrator": {
-    "normal": {
-      "planner": "Gemini 4 Neon",
-      "executor": "Gemini 4 Hydrogen"
-    },
-    "high": {
-      "planner": "Gemini 4 Carbon",
-      "executor": "Gemini 4 Neon"
-    }
-  }
+  "pairs": [
+    "Neon -> Helium",
+    "Neon -> Hydrogen",
+    "Neon -> Neon",
+    "Carbon -> Neon"
+  ]
 }

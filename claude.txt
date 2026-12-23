@@ -2,13 +2,13 @@ Create a Claude Code skill called `claude-model-advisor` that recommends a Claud
 
 1. Input is checkable facts, not opinions. Per phase: phase_type, kind (cosmetic/internal/feature), files, layers, precedent (exact/similar/none), requirements_clear, static_types, tests_cover, touches (db_schema, data_backfill, auth, payments, untrusted_input, concurrency, public_api, memory_perf, plus domain extras such as n_plus_one, privacy_backup, core_compat). Unknown or missing facts are errors: inspect the repo or ask.
 
-2. The script derives the scores. risk = 2*blast_radius + coupling + novelty - verification_strength. Only `touches` sets a minimum tier. Phase type never does.
+2. The script derives the scores. risk = 2*blast_radius + coupling + novelty - verification_strength; tier = risk // 2. No gate forces opus. Only `touches` sets a minimum tier. Phase type never does.
 
 3. Ladder lives in config.json and uses aliases, not version numbers: haiku, sonnet (low, medium, high), opus (medium, high). The order is an assumption to test.
 
 4. Always add Verification & Testing, split into verification_tests (cheaper, the test runner is the judge) and verification_audit (fresh context, one tier above the builder, never weaker).
 
-5. Calibration, per (phase_type, model and effort), last 10 runs. Failing means n>=3 and (pass_rate<65% or avg_rework>=1.5). Climb until a tier is not failing; warn if the top fails. Move down to a cheaper tier with a healthy record. After 5 healthy runs on low-blast work, suggest one trial a tier lower. Never go below a gate.
+5. Calibration, per (phase_type, model and effort), last 10 runs. Failing means n>=3 and (pass_rate<65% or avg_rework>=1.5). Climb until a tier is not failing; warn if the top fails. Move down to a cheaper tier with a healthy record. After 5 healthy runs on low-blast work, suggest one trial a tier lower. Go below a gate only after 5 healthy runs.
 
 6. Log phase_type, recommended and actual model, first_try_pass, rework_rounds, tokens, notes to ~/.claude/model-advisor/outcomes.jsonl. Reject unknown names.
 

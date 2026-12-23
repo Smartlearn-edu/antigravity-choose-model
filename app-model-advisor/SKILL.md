@@ -20,13 +20,11 @@ python3 <skill_dir>/scripts/advisor.py evaluate <<'JSON'
 JSON
 ```
 
-4. Reply with:
-   - Option A: table `| Phase | Model | Switch | Why (facts, gates) | Evidence |`
-   - Option B: Orchestrator with the returned planner and executor.
-   - Any `notes` and `try_cheaper`. Mention `alternative` (Claude) only if the user's plan includes it.
-5. When the user reports a result, log it:
+4. By default reply in three lines: the Orchestrator pair (planner -> executor), the task class, and `review_by_hand` items to check after the run. Include any `notes`. No phase table.
+5. Only if the user says they are not using Orchestrator, run `evaluate --single` and show the per-phase table.
+6. When the user reports a result, log it:
 
 ```bash
-python3 <skill_dir>/scripts/advisor.py log --phase-type db_migration_data \
-  --recommended "Gemini 4 Carbon (Medium)" --pass true --rework 0 --tokens 40000
+python3 <skill_dir>/scripts/advisor.py log-task --task-class normal \
+  --pair "Neon -> Hydrogen" --pass true --rework 0
 ```

@@ -20,7 +20,7 @@ class T(unittest.TestCase):
     def test_trivial_is_cheapest(self):
         self.assertEqual(a.score(phase())["tier"], 0)
     def test_gate(self):
-        self.assertEqual(a.score(phase(touches=["db_schema"]))["tier"], 5)
+        self.assertEqual(a.score(phase(touches=["db_schema"]))["tier"], 3)
     def test_missing_fact(self):
         p = phase(); del p["tests_cover"]
         with self.assertRaises(ValueError): a.score(p)
@@ -31,10 +31,11 @@ class T(unittest.TestCase):
     def test_moves_down_when_proven(self):
         base = a.NAMES.index(rec([]))
         self.assertEqual(rec(runs(a.NAMES[base - 1], True)), a.NAMES[base - 1])
-    def test_never_below_gate(self):
-        self.assertEqual(rec(runs(a.NAMES[4], True), touches=["auth"]), a.NAMES[5])
+    def test_gate_needs_five_runs(self):
+        self.assertNotEqual(rec(runs(a.NAMES[2], True), touches=["auth"]), a.NAMES[2])
+        self.assertEqual(rec(runs(a.NAMES[2], True, 5), touches=["auth"]), a.NAMES[2])
     def test_audit_not_weaker_than_builder(self):
         out = a.evaluate({"phases": [phase(touches=["auth"]), phase(phase_type="verification_audit")]}, [])
-        self.assertEqual(out["phases"][1]["recommended_model"], a.NAMES[5])
+        self.assertEqual(out["phases"][1]["recommended_model"], a.NAMES[4])
 
 unittest.main()

@@ -16,9 +16,9 @@ Report facts only. The script computes every score.
 
 ## Rules
 - Risk = 2 x blast + coupling + novelty - verification. Only `touches` sets a minimum tier.
-- An audit goes one tier above the builder (up to Carbon Medium) and is never weaker than it.
+- An audit goes one tier above the builder (up to Neon High) and is never weaker than it.
 - A tier fails when n >= 3 and pass rate < 65% or average rework >= 1.5 (last 10 runs). The script climbs until a tier is not failing.
-- It moves down when the cheaper tier has a healthy record, and suggests a trial (`try_cheaper`) after 5 healthy runs on low-blast work.
+- It moves down to the cheapest tier with a healthy record (3 runs, or 5 to go below a gate), and suggests a trial (`try_cheaper`) after 5 healthy runs on low-blast work.
 - Model names and order live in `config.json`. The order is an assumption; test it with your own logs.
 
 ## Moodle mapping

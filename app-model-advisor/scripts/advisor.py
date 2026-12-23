@@ -13,12 +13,12 @@ WINDOW, MIN_N, PROBE_N = 10, 3, 5
 
 # touch -> (blast radius, minimum tier, gate name)
 TOUCHES = {
-    "db_schema": (3, 5, "db_migration"), "data_backfill": (3, 5, "db_migration"),
-    "auth": (3, 5, "security"), "payments": (3, 5, "security"),
-    "untrusted_input": (2, 4, "security"), "concurrency": (2, 5, "concurrency"),
-    "public_api": (2, 4, "public_api"), "memory_perf": (2, 4, "memory_perf"),
-    "n_plus_one": (2, 4, "n_plus_one"), "privacy_backup": (3, 4, "privacy_or_backup"),
-    "core_compat": (2, 4, "core_compat"),
+    "data_backfill": (3, 4, "db_migration"), "payments": (3, 4, "security"),
+    "db_schema": (2, 3, "db_migration"), "auth": (2, 3, "security"),
+    "concurrency": (2, 3, "concurrency"), "untrusted_input": (1, 2, "security"),
+    "public_api": (1, 2, "public_api"), "memory_perf": (1, 2, "memory_perf"),
+    "n_plus_one": (1, 2, "n_plus_one"), "privacy_backup": (2, 2, "privacy_or_backup"),
+    "core_compat": (1, 2, "core_compat"),
 }
 KINDS = {"cosmetic": 0, "internal": 1, "feature": 2}
 PRECEDENT = {"exact": 0, "similar": 1, "none": 2}
@@ -48,7 +48,7 @@ def score(phase):
     novelty = min(3, PRECEDENT[phase["precedent"]] + (not phase["requirements_clear"]))
     oracle = 2 * phase["tests_cover"] + phase["static_types"]
     risk = 2 * blast + coupling + novelty - oracle
-    tier = max(0, min(TOP, (risk + 1) // 2))
+    tier = max(0, min(TOP, risk // 2))
     floor = max([h[1] for h in hits], default=0)
     return {"risk_index": risk, "blast_radius": blast, "coupling": coupling, "novelty": novelty,
             "verification_strength": oracle, "floor": floor,
@@ -102,10 +102,12 @@ def calibrate(phase_type, tier, floor, blast, cal):
         tier += 1
     if failing(get(tier)):
         notes.append("WARNING: the top tier is failing too; split the phase or review by hand")
-    while tier == start and tier > floor and healthy(get(tier - 1)):  # proven cheaper tier
-        tier -= 1
-        start = tier
-        notes.append(f"Moved down: {NAMES[tier]} has passed here {get(tier)}")
+    if tier == start:  # your own record beats the estimate; below a gate it needs more runs
+        for t in range(tier):
+            if healthy(get(t)) and (t >= floor or (phase_type != "verification_audit" and get(t)["n"] >= PROBE_N)):
+                tier = t
+                notes.append(f"Moved down: {NAMES[t]} has passed here {get(t)}")
+                break
     probe = None
     s = get(tier)
     if tier > floor and blast < 3 and healthy(s) and s["n"] >= PROBE_N and (get(tier - 1) or {}).get("n", 0) < MIN_N:
@@ -114,13 +116,40 @@ def calibrate(phase_type, tier, floor, blast, cal):
     return tier, notes, basis, probe
 
 
+PAIRS = CONFIG["pairs"]  # planner -> executor, cheapest first; index 1 is the everyday default
+CLASSES = ["trivial", "normal", "risky"]
+
+
+def orchestrate(plan, records):
+    """One Orchestrator pair for the whole task. Only logged failures raise it."""
+    scores = [score(p) for p in plan["phases"]
+              if p["phase_type"] not in ("verification_audit", "verification_tests")]
+    if not scores:
+        raise ValueError("plan has no implementation phase")
+    gates = sorted({g for s in scores for g in s["gates"]})
+    kind = "risky" if gates else "trivial" if max(s["tier"] for s in scores) <= 1 else "normal"
+    cal = stats([{**r, "phase_type": r.get("task_class"), "actual_model": r.get("pair")}
+                 for r in records if r.get("pair")])
+    i, notes = (0 if kind == "trivial" else 1), []
+    while i < len(PAIRS) - 1 and failing(cal.get((kind, PAIRS[i]))):
+        notes.append(f"{PAIRS[i]} is failing on {kind} tasks: {cal[(kind, PAIRS[i])]}")
+        i += 1
+    if not notes and i == 1 and healthy(cal.get((kind, PAIRS[0]))):
+        i = 0
+        notes.append(f"{PAIRS[0]} has passed on {kind} tasks: {cal[(kind, PAIRS[0])]}")
+    if failing(cal.get((kind, PAIRS[i]))):
+        notes.append("WARNING: the strongest pair is failing too; split the task")
+    return {"task_name": plan.get("task_name"), "task_class": kind, "orchestrator": PAIRS[i],
+            "review_by_hand": gates, "notes": notes}
+
+
 def evaluate(plan, records):
     cal, results, built, prev = stats(records), [], 0, None
     for phase in plan["phases"]:
         s = score(phase)
         tier, floor = s["tier"], s["floor"]
         if phase["phase_type"] == "verification_audit":
-            floor = max(floor, built, min(built + 1, 5))  # audit goes up a tier, to Carbon (Medium) at most
+            floor = max(floor, built, min(built + 1, 4))  # audit goes up a tier, to Neon (High) at most
             tier = max(tier, floor)
         tier, notes, basis, probe = calibrate(phase["phase_type"], tier, floor, s["blast_radius"], cal)
         if phase["phase_type"] not in ("verification_audit", "verification_tests"):
@@ -132,15 +161,20 @@ def evaluate(plan, records):
                         "transition": move, "recommended_model": NAMES[tier],
                         "alternative": LADDER[tier].get("alternative"), "scores": s,
                         "evidence_basis": basis, "notes": notes, "try_cheaper": probe})
-    top = max((NAMES.index(r["recommended_model"]) for r in results), default=0)
-    pair = CONFIG["orchestrator"]["high" if top >= 5 else "normal"]
-    return {"task_name": plan.get("task_name"), "orchestrator": pair, "phases": results}
+    return {"task_name": plan.get("task_name"), "phases": results}
 
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=CONFIG["title"])
     sub = p.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("evaluate").add_argument("--input")
+    ev = sub.add_parser("evaluate")
+    ev.add_argument("--input")
+    ev.add_argument("--single", action="store_true", help="per-phase single models")
+    task = sub.add_parser("log-task", help="log an Orchestrator run")
+    task.add_argument("--task-class", required=True, choices=CLASSES)
+    task.add_argument("--pair", required=True, choices=PAIRS)
+    task.add_argument("--pass", dest="passed", required=True, choices=["true", "false"])
+    task.add_argument("--rework", type=int, default=0)
     sub.add_parser("stats")
     log = sub.add_parser("log")
     log.add_argument("--phase-type", required=True, choices=CONFIG["phase_types"])
@@ -155,23 +189,27 @@ def main(argv=None):
     if a.cmd == "evaluate":
         raw = Path(a.input).read_text(encoding="utf-8") if a.input else sys.stdin.read()
         try:
-            out = evaluate(json.loads(raw), load())
+            out = (evaluate if a.single else orchestrate)(json.loads(raw), load())
         except (ValueError, KeyError) as e:
             print(f"error: {e}", file=sys.stderr)
             return 2
-    elif a.cmd == "log":
-        out = {"timestamp": datetime.now(timezone.utc).isoformat(), "phase_type": a.phase_type,
-               "recommended_model": a.recommended, "actual_model": a.actual or a.recommended,
-               "first_try_pass": a.passed == "true", "rework_rounds": a.rework,
-               "tokens": a.tokens, "stack": a.stack, "notes": a.notes}
-        for m in (out["recommended_model"], out["actual_model"]):
-            if m not in NAMES and not m.startswith("Claude "):
-                p.error(f"unknown model {m!r}; use one of {NAMES} or a Claude model")
+    elif a.cmd in ("log", "log-task"):
+        if a.cmd == "log-task":
+            out = {"task_class": a.task_class, "pair": a.pair,
+                   "first_try_pass": a.passed == "true", "rework_rounds": a.rework}
+        else:
+            out = {"timestamp": datetime.now(timezone.utc).isoformat(), "phase_type": a.phase_type,
+                   "recommended_model": a.recommended, "actual_model": a.actual or a.recommended,
+                   "first_try_pass": a.passed == "true", "rework_rounds": a.rework,
+                   "tokens": a.tokens, "stack": a.stack, "notes": a.notes}
+            for m in (out["recommended_model"], out["actual_model"]):
+                if m not in NAMES and not m.startswith("Claude "):
+                    p.error(f"unknown model {m!r}; use one of {NAMES} or a Claude model")
         LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
         with LOG_PATH.open("a", encoding="utf-8") as f:
             f.write(json.dumps(out) + "\n")
     else:
-        out = [{"phase_type": k[0], "model": k[1], **v} for k, v in stats(load()).items()]
+        out = [{"phase_type": k[0], "model": k[1], **v} for k, v in stats(load()).items() if k[1]]
     print(json.dumps(out, indent=2, ensure_ascii=False))
     return 0
 
