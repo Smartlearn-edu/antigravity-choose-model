@@ -1,0 +1,53 @@
+{
+  "title": "Moodle plugin advisor",
+  "log_file": "moodle-plugin-outcomes.jsonl",
+  "phase_types": [
+    "architecture",
+    "db_schema_upgrade",
+    "security_capabilities",
+    "core_backend_api",
+    "privacy_backup_api",
+    "mobile_app",
+    "frontend_amd_mustache",
+    "forms_settings_crud",
+    "boilerplate_lang",
+    "verification_audit",
+    "verification_tests"
+  ],
+  "ladder": [
+    {
+      "model": "Gemini Helium (Medium)"
+    },
+    {
+      "model": "Gemini 4 Hydrogen (Medium)"
+    },
+    {
+      "model": "Gemini 4 Hydrogen (High)"
+    },
+    {
+      "model": "Gemini 4 Neon (Medium)"
+    },
+    {
+      "model": "Gemini 4 Neon (High)",
+      "alternative": "Claude Sonnet 5.5"
+    },
+    {
+      "model": "Gemini 4 Carbon (Medium)",
+      "alternative": "Claude Opus 5.5"
+    },
+    {
+      "model": "Gemini 4 Carbon (High)",
+      "alternative": "Claude Opus 5.5"
+    }
+  ],
+  "orchestrator": {
+    "normal": {
+      "planner": "Gemini 4 Neon",
+      "executor": "Gemini 4 Hydrogen"
+    },
+    "high": {
+      "planner": "Gemini 4 Carbon",
+      "executor": "Gemini 4 Neon"
+    }
+  }
+}
