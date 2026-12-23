@@ -6,6 +6,7 @@ Two skills that scientifically recommend the optimal **Google Antigravity** mode
 | :--- | :--- |
 | **`moodle-plugin-model-advisor`** | Strictly **Moodle plugin code** (`mod_*`, `local_*`, `block_*`, `theme_*`, `qtype_*`, DB upgrades, capabilities, External APIs, Privacy/Backup APIs, AMD JS, Mustache, Mobile App, PHPUnit/Behat). *Excludes server/Nginx/aaPanel/infra setup.* |
 | **`app-model-advisor`** | Any **general software, app, website, API, or library** (PHP, Node/TS, React/Next/Vue, Python, Rust, .NET/C#, Go, Java, SQL/NoSQL, etc.). |
+| **`logit`** | **One-word logger.** Type **`/logit`** after finishing a task to auto-detect the domain, task class, model pair, pass/fail, and rework from the chat, save it, and reply with one short line. |
 
 ---
 
@@ -37,8 +38,17 @@ Both skills store your real outcomes outside the skill folder so they persist ac
 - Moodle plugin log: `~/.gemini/config/model-advisor/moodle-plugin-outcomes.jsonl`
 - General app log: `~/.gemini/config/model-advisor/general-app-outcomes.jsonl`
 
-### Logging via Chat
-After finishing a phase, tell the agent how it went:
+### Logging via Chat (Easiest: `/logit`)
+After finishing any task, just type:
+- **`/logit`**
+  - Automatically picks `moodle-plugin-model-advisor` (for Moodle plugins) or `app-model-advisor` (for everything else).
+  - Auto-infers `task_class`, `pair` (`planner -> executor`), `first_try_pass`, and `rework_rounds` from the conversation.
+  - Replies with one short line only:
+    ```text
+    Logged: normal | Neon -> Hydrogen | passed (0 rework)
+    ```
+
+Or describe it manually:
 - *"Log that Phase 2 (`core_backend_api`) on Gemini 4 Neon (Medium) passed on the first try with 0 rework."*
 - *"Log that `frontend_amd_mustache` failed on Gemini 4 Hydrogen (High) and took 2 rework rounds."*
 
@@ -104,7 +114,10 @@ python3 ~/.agents/skills/app-model-advisor/scripts/advisor.py stats
 
 ```text
 antigravity-choose-model/
-├── guide.md
+├── readme.md
+├── claude.txt
+├── logit/
+│   └── SKILL.md
 ├── moodle-plugin-model-advisor/
 │   ├── SKILL.md
 │   ├── config.json

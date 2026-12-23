@@ -14,6 +14,8 @@ Create a Claude Code skill called `claude-model-advisor` that recommends a Claud
 
 7. Output Option A (phase table with START/KEEP/SWITCH UP/SWITCH DOWN) and Option B (single session, e.g. opusplan). Where possible apply choices through subagent or skill frontmatter (model, effort), and warn if CLAUDE_CODE_EFFORT_LEVEL is set because it overrides them.
 
-8. Deliver SKILL.md, config.json, references/risk-rubric.md, scripts/advisor.py (stdlib only) and unit tests for scoring, gates and calibration.
+8. Also create a companion one-word `/logit` skill that auto-infers task_class, model/effort pair, first_try_pass, and rework_rounds from the current chat, calls the logger silently, and replies with one short plain-text line only (e.g. `Logged: normal | opus -> sonnet | passed (0 rework)`).
 
-9. Acceptance: run 10-20 real tasks with the advisor and with plain opusplan. Keep the advisor only if it lowers rework or token use.
+9. Deliver SKILL.md, config.json, references/risk-rubric.md, scripts/advisor.py (stdlib only), the companion `logit` SKILL.md, and unit tests for scoring, gates and calibration.
+
+10. Acceptance: run 10-20 real tasks with the advisor and with plain opusplan. Keep the advisor only if it lowers rework or token use.
