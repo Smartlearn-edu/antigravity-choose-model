@@ -3,7 +3,8 @@ name: moodle-plugin-model-advisor
 description: >-
   Recommends the Google Antigravity model and thinking level phase by phase, with
   verification switching and a local calibration log. Use when asked which model to
-  use for Moodle plugin code only (mod, local, block, theme, qtype, format). Not server, Nginx or aaPanel setup.
+  use for Moodle plugin code only (mod, local, block, theme, qtype, format), OR when
+  the user writes "logit" to log a finished task outcome. Not server, Nginx or aaPanel setup.
 ---
 
 # Moodle plugin advisor
@@ -24,9 +25,12 @@ JSON
 
 4. By default reply in three lines: the Orchestrator pair (planner -> executor), the task class, and `review_by_hand` items to check after the run. Include any `notes`. No phase table.
 5. Only if the user says they are not using Orchestrator, run `evaluate --single` and show the per-phase table.
-6. When the user reports a result, log it:
+6. When the user writes **`logit`** (or reports a result), auto-infer `task_class`, `pair` (from the active model/conversation), `first_try_pass`, and `rework_rounds` from the current chat, then run:
 
 ```bash
 python3 <skill_dir>/scripts/advisor.py log-task --task-class normal \
   --pair "Neon -> Hydrogen" --pass true --rework 0
 ```
+
+Reply with **one short plain-text line only** (no JSON block, no extra explanation), e.g.:
+`Logged: trivial | Neon -> Neon | passed (0 rework)`
